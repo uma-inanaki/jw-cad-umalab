@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/jw3d/schema/bm-1.0.schema.json",
+  "title": "Jw3D BuildingModel 1.0",
+  "description": "Jw_cad 2D図面から生成される中間建築モデル。仕様: docs/05-中間データモデル仕様.md",
+  "type": "object",
+  "required": ["schema", "generated_at", "generator", "source", "units",
+               "project", "building", "storeys", "elements", "diagnostics"],
+  "additionalProperties": false,
+  "properties": {
+    "schema":       { "const": "jw3d/bm/1.0" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "generator": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name":    { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["drawing_file", "config_hash", "entity_count"],
+      "properties": {
+        "drawing_file": { "type": "string" },
+        "config_hash":  { "type": "string" },
+        "entity_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "units": {
+      "type": "object",
+      "required": ["length", "angle"],
+      "properties": {
+        "length": { "const": "mm" },
+        "angle":  { "const": "deg" }
+      }
+    },
+
+    "project": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id":          { "type": "string" },
+        "name":        { "type": "string" },
+        "gl":          { "type": "number" },
+        "north_angle": { "type": "number" }
+      }
+    },
+
+    "site": {
+      "type": "object",
+      "properties": {
+        "id":       { "type": "string" },
+        "name":     { "type": "string" },
+        "boundary": { "$ref": "#/$defs/ring" },
+        "boundary_kinds": {
+          "description": "boundary の各辺の種別。採光算定の D の取り方に使う",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "edge":  { "type": "integer", "minimum": 0 },
+              "kind":  { "enum": ["道路", "隣地", "公園", "水面", "線路敷", "その他"] },
+              "width": { "type": "number", "description": "道路幅員 (mm)" }
+            }
+          }
+        },
+        "area": { "type": "number", "description": "m2" }
+      }
+    },
+
+    "building": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id":            { "type": "string" },
+        "name":          { "type": "string" },
+        "use":           { "type": "string" },
+        "structure":     { "type": "string" },
+        "storeys_above": { "type": "integer", "minimum": 0 },
+        "storeys_below": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "storeys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "elevation"],
+        "properties": {
+          "id":          { "type": "string" },
+          "name":        { "type": "string" },
+          "elevation":   { "type": "number", "description": "設計GLからの高さ (mm)" },
+          "height":      { "type": "number", "description": "階高 (mm)" },
+          "layer_group": { "type": "integer", "minimum": 0, "maximum": 15 }
+        }
+      }
+    },
+
+    "elements":  { "type": "array", "items": { "$ref": "#/$defs/element" } },
+    "spaces":    { "type": "array", "items": { "$ref": "#/$defs/space" } },
+    "openings":  { "type": "array", "items": { "$ref": "#/$defs/opening" } },
+    "materials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id":           { "type": "string" },
+          "name":         { "type": "string" },
+          "category":     { "type": "string" },
+          "color":        { "type": "array", "items": { "type": "number" },
+                            "minItems": 4, "maxItems": 4 },
+          "ifc_material": { "type": "string" }
+        }
+      }
+    },
+
+    "diagnostics": { "$ref": "#/$defs/diagnostics" }
+  },
+
+  "$defs": {
+    "point2d": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "point3d": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "ring":    { "type": "array", "items": { "$ref": "#/$defs/point2d" }, "minItems": 3 },
+
+    "kind": {
+      "enum": ["壁", "床", "屋根", "柱", "梁", "開口",
+               "建具_ドア", "建具_窓", "階段", "室", "敷地", "軒", "参照"]
+    },
+
+    "attrs": {
+      "type": "object",
+      "description": "解決済み属性。仕様: docs/03-高さ属性の解決仕様.md 2節",
+      "properties": {
+        "z":          { "type": ["number", "null"] },
+        "h":          { "type": ["number", "null"] },
+        "t":          { "type": ["number", "null"] },
+        "d":          { "type": ["number", "null"] },
+        "offset":     { "enum": ["center", "left", "right", null] },
+        "slope":      { "type": ["number", "null"], "description": "勾配（tan値）" },
+        "material":   { "type": ["string", "null"] },
+        "name":       { "type": ["string", "null"] },
+        "use":        { "type": ["string", "null"] },
+        "fire":       { "type": ["string", "null"] },
+        "structural": { "type": ["boolean", "null"] }
+      }
+    },
+
+    "attr_origin": {
+      "type": "object",
+      "description": "各属性フィールドの出所。値の接頭辞は DEF/LYR/PEN/ANN/OVR/OUTLINE/PROJECTION",
+      "additionalProperties": { "type": "string" }
+    },
+
+    "geometry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "profile", "base_z", "height"],
+          "properties": {
+            "type":    { "const": "extruded_polygon" },
+            "profile": { "$ref": "#/$defs/ring" },
+            "holes":   { "type": "array", "items": { "$ref": "#/$defs/ring" } },
+            "base_z":  { "type": "number" },
+            "height":  { "type": "number", "exclusiveMinimum": 0 },
+            "clip": {
+              "type": ["object", "null"],
+              "properties": {
+                "point":  { "$ref": "#/$defs/point3d" },
+                "normal": { "$ref": "#/$defs/point3d" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "path", "section", "base_z"],
+          "properties": {
+            "type":    { "const": "swept_profile" },
+            "path":    { "type": "array", "items": { "$ref": "#/$defs/point3d" } },
+            "section": { "$ref": "#/$defs/ring" },
+            "base_z":  { "type": "number" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "parts"],
+          "properties": {
+            "type":  { "const": "composite" },
+            "parts": { "type": "array", "items": { "$ref": "#/$defs/geometry" } }
+          }
+        }
+      ]
+    },
+
+    "element": {
+      "type": "object",
+      "required": ["id", "geo_key", "kind", "storey", "attrs", "attr_origin",
+                   "geometry", "source_entities", "quantities"],
+      "properties": {
+        "id":          { "type": "string" },
+        "geo_key":     { "type": "string", "pattern": "^JW3D-[A-Z2-7]{10}$" },
+        "kind":        { "$ref": "#/$defs/kind" },
+        "storey":      { "type": "string" },
+        "name":        { "type": "string" },
+        "attrs":       { "$ref": "#/$defs/attrs" },
+        "attr_origin": { "$ref": "#/$defs/attr_origin" },
+        "geometry":    { "$ref": "#/$defs/geometry" },
+        "axis": {
+          "type": "object",
+          "properties": {
+            "start": { "$ref": "#/$defs/point2d" },
+            "end":   { "$ref": "#/$defs/point2d" }
+          }
+        },
+        "openings":        { "type": "array", "items": { "type": "string" } },
+        "source_entities": { "type": "array", "items": { "type": "string" } },
+        "quantities": {
+          "type": "object",
+          "properties": {
+            "length": { "type": "number", "description": "mm" },
+            "area":   { "type": "number", "description": "m2" },
+            "volume": { "type": "number", "description": "m3" }
+          }
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "enum": ["gap_bridged", "extended", "single_line_fallback",
+                     "estimated", "thickness_snapped", "angle_snapped"]
+          }
+        }
+      }
+    },
+
+    "space": {
+      "type": "object",
+      "required": ["id", "storey", "areas"],
+      "properties": {
+        "id":              { "type": "string" },
+        "name":            { "type": "string" },
+        "use":             { "type": "string" },
+        "storey":          { "type": "string" },
+        "boundary_inner":  { "$ref": "#/$defs/ring" },
+        "boundary_center": { "$ref": "#/$defs/ring" },
+        "height":          { "type": "number" },
+        "areas": {
+          "type": "object",
+          "properties": {
+            "inner":  { "type": "number", "description": "m2" },
+            "center": { "type": "number", "description": "m2" },
+            "outer":  { "type": "number", "description": "m2" }
+          }
+        },
+        "volume":            { "type": "number", "description": "m3" },
+        "bounding_elements": { "type": "array", "items": { "type": "string" } },
+        "openings":          { "type": "array", "items": { "type": "string" } },
+        "regulation": {
+          "type": "object",
+          "description": "法規算定の結果。Phase 3 で埋まる。単位 m2",
+          "properties": {
+            "lighting":    { "$ref": "#/$defs/reg_result" },
+            "ventilation": { "$ref": "#/$defs/reg_result" },
+            "smoke":       { "$ref": "#/$defs/reg_result" }
+          }
+        }
+      }
+    },
+
+    "reg_result": {
+      "type": "object",
+      "properties": {
+        "required":  { "type": "number" },
+        "effective": { "type": "number" },
+        "ratio":     { "type": "number" },
+        "ok":        { "type": "boolean" },
+        "breakdown": {
+          "type": "array",
+          "description": "算定根拠の内訳。審査で説明できることが要件",
+          "items": {
+            "type": "object",
+            "properties": {
+              "opening_id":  { "type": "string" },
+              "area":        { "type": "number" },
+              "d":           { "type": "number", "description": "水平距離 mm" },
+              "h":           { "type": "number", "description": "垂直距離 mm" },
+              "coefficient": { "type": "number" },
+              "effective":   { "type": "number" },
+              "origin":      { "type": "string", "description": "自動算定 / 設計者指定" }
+            }
+          }
+        }
+      }
+    },
+
+    "opening": {
+      "type": "object",
+      "required": ["id", "geo_key", "kind", "host", "storey", "u_range", "z", "h"],
+      "properties": {
+        "id":      { "type": "string" },
+        "geo_key": { "type": "string" },
+        "kind":    { "$ref": "#/$defs/kind" },
+        "host":    { "type": "string", "description": "ホスト部材の id" },
+        "storey":  { "type": "string" },
+        "u_range": {
+          "type": "array", "items": { "type": "number" },
+          "minItems": 2, "maxItems": 2,
+          "description": "ホスト壁の中心線に沿った位置 (mm)"
+        },
+        "z":     { "type": "number" },
+        "h":     { "type": "number", "exclusiveMinimum": 0 },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "fitting": {
+          "type": "object",
+          "properties": {
+            "type":                     { "type": "string" },
+            "code":                     { "type": "string" },
+            "fire":                     { "type": ["string", "null"] },
+            "effective_lighting_ratio": { "type": "number" },
+            "openable_area":            { "type": "number", "description": "m2" }
+          }
+        },
+        "attr_origin": { "$ref": "#/$defs/attr_origin" }
+      }
+    },
+
+    "diagnostics": {
+      "type": "object",
+      "required": ["status", "counts", "items", "attr_source_summary"],
+      "properties": {
+        "status": { "enum": ["ok", "warning", "error"] },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "error":   { "type": "integer", "minimum": 0 },
+            "warning": { "type": "integer", "minimum": 0 },
+            "info":    { "type": "integer", "minimum": 0 }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "severity", "message"],
+            "properties": {
+              "code":     { "type": "string", "pattern": "^V-[PAGMRX][0-9]{2}$" },
+              "severity": { "enum": ["error", "warning", "info"] },
+              "message":  { "type": "string" },
+              "location": {
+                "type": "object",
+                "properties": {
+                  "x":      { "type": "number" },
+                  "y":      { "type": "number" },
+                  "storey": { "type": "string" },
+                  "lg":     { "type": "integer" },
+                  "ly":     { "type": "integer" }
+                }
+              },
+              "geo_keys": { "type": "array", "items": { "type": "string" } },
+              "action":   { "type": "string", "description": "どう直すか。必須に近い" }
+            }
+          }
+        },
+        "attr_source_summary": {
+          "type": "object",
+          "description": "属性の出所別件数。DEF が多い = 設計者が指定していない値で3D化されている",
+          "properties": {
+            "OVR": { "type": "integer" },
+            "ANN": { "type": "integer" },
+            "PEN": { "type": "integer" },
+            "LYR": { "type": "integer" },
+            "DEF": { "type": "integer" }
+          }
+        },
+        "unresolved_overrides": {
+          "type": "array",
+          "description": "対象を見失った個別指示。静かに捨ててはならない",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
