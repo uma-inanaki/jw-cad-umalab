@@ -1,0 +1,4 @@
+# 実機の原本と Shift_JIS のバッチは、バイト列を変えない
+tests/fixtures/** -text
+*.BAT -text
+*.bat -text

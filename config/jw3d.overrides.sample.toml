@@ -16,14 +16,14 @@ hint    = { kind = "壁", lg = 0, ly = 1, x = 12500.0, y = 3200.0 }
 h       = 5700
 
 [[override]]
-key     = "JW3D-9WD3RTBE5N"
+key     = "JW3D-7WD3RTBE5N"
 comment = "玄関ポーチの土間（他の床より下げる）"
 hint    = { kind = "床", lg = 0, ly = 6, x = 2100.0, y = 800.0 }
 z       = -150
 t       = 150
 
 [[override]]
-key     = "JW3D-3MNPQ7VC1K"
+key     = "JW3D-3MNPQ7VC2K"
 comment = "この建具は防火設備"
 hint    = { kind = "建具_窓", lg = 0, ly = 3, x = 5400.0, y = 250.0 }
 fire    = "防火設備"
