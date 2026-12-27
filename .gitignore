@@ -21,3 +21,6 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# 実機から採取したフィクスチャは例外として追跡する
+!tests/fixtures/**/JWC_TEMP.TXT
